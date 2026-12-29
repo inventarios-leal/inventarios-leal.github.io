@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <style>
 [hidden]{display:none!important}
+#kp{position:fixed;inset:auto 0 0;z-index:15;background:var(--zone);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}.kb{display:flex;align-items:center;gap:10px;margin-bottom:8px}.kb #ke{flex:1;min-width:0;font:600 20px/1.2 inherit;font-size:20px;font-weight:600;overflow-wrap:anywhere;padding-inline-start:6px;font-variant-numeric:tabular-nums}.kb .p{max-width:58%}.kt{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.kt button{min-height:46px;font-size:21px;padding:0;touch-action:manipulation}.kt .op{color:var(--pri)}.kt .nx{grid-column:span 2;font-size:16px}#dlg:has(#kp:not([hidden])) .db{padding-bottom:360px}#dlg:has(#kp:not([hidden])) #toast{inset:12px 0 auto}
 .lg{background:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 0 10px}.lg img{display:block}
 body{margin:0}
 .ro .ed{display:none!important}
@@ -303,38 +304,71 @@ function res(m){
  :[...new Set([...ubis(sDe(C.inv)),...C.c.flatMap(o=>o.es.map(e=>e.u||'Sin ubicación'))])].map(u=>{const L=C.c.map(o=>({o,es:o.es.filter(e=>(e.u||'Sin ubicación')==u)})).filter(x=>x.es.length);return L.length?`<h2>${h(u)}</h2><table><tbody>${L.map(({o,es})=>`<tr><td>${h(o.a.d)}<br><span class="mut">${h([...new Set(es.map(e=>e.c).filter(Boolean))].join(', '))}</span></td><td style="white-space:nowrap"><b>${val(o.a,es.reduce((s,e)=>s+tot(e),0))}</b></td></tr>`).join('')}</tbody></table>`:''}).join('')}
  ${C.inv._ad||(!C.inv.fin&&C.inv._mio&&!C.c.length)?'<div style="margin-top:32px" id="bz"><button class="t d" data-a="borra">Eliminar este inventario</button></div>':''}`;if(bz&&$('#bz'))$('#bz').innerHTML=bz;if(cz&&!C.inv.fin)$('#cz').innerHTML=cz;if(pz&&$('#pz'))$('#pz').innerHTML=pz}
 
+/* ---------- empaques: como se cuenta cada articulo ---------- */
+const GA={'1/0':7.79,2:6.67,4:5.72,6:4.88,8:4.11,9:3.77,10:3.43,11:3.06,12:2.68,16:1.59};
+const teor=d=>{let m,x=0;if(m=d.match(/([\d.]+) ?MM/))x=+m[1];else if(m=d.match(/CAL(?:IBRE)?\.? ?(\d+)/))x=GA[m[1]]||0;else if(m=d.match(/0\.\d+/))x=+m[0]*25.4;else if(m=d.match(/(\d)\/(\d+)/))x=GA[m[0]]||m[1]/m[2]*25.4;return x?+(x*x*.0061654).toFixed(4):0};
+const emp=a=>{if(esMP(a))return null;const E=CAT.e,d=a.d.replace(/×/g,'X'),kg=a.u=='KG',U=um(a,2),cap=s=>s[0].toUpperCase()+s.slice(1),su=cap(U)+(kg?' directos':' sueltas');let m;
+ if(/^CASTILLO/.test(d)&&(m=d.match(/(\d+)[X-](\d+)-(\d)/))){const z=m[1]+'-'+m[2]+'-'+m[3],t=(d.match(/ T([23])\b/)||[])[1];
+  if(/HOJA/.test(d)){const c=E.ch[z+(t?'T'+t:'')]||[];return{q:'Paquetes',w:'Piezas por paquete',p:'Hojas',pw:'Piezas por hoja',s:su,o:[{m:'',w:c[0]||0,pw:c[1]||0}]}}
+  return{q:'Paquetes',w:'Piezas por paquete',s:su,o:[{m:'',w:t?0:E.cd[z]||0}]}}
+ if(a.g=='MALLA SOLDADA'&&/ROLLO/.test(d))return{s:'Rollos',solo:1,o:[]};
+ if(a.g=='MALLA SOLDADA'&&/HOJA/.test(d)){m=d.match(/ (\d+)\/\d+/)||d.match(/66-(10|4|6|8)/);return{q:'Paquetes',w:'Hojas por paquete',s:'Hojas sueltas',o:[{m:'',w:E.mh[m?.[1]]||0}]}}
+ if(kg&&(m=d.match(/^ESTRIBO (\d+X\d+)/))){const e=E.es[m[1]+(/TRIANG/.test(d)?'T':/BARRA/.test(d)?'B':'C')]||[];return{q:'Atados',w:'Kg por atado',s:su,o:[['Atado 6.5',e[0]],['Atado 6.35',e[1]],['Paquete 50 pz',e[2]]].filter(x=>x[1]).map(([m,w])=>({m,w}))}}
+ if(kg&&(m=d.match(/VARILLA CORRUGADA (?:CAL )?(\d+) 250/)||d.match(/G60 (\d\/\d+) 6M/))){const e=E.vi[m[1]]||[];return{q:'Atados',w:'Kg por atado',p:'Varillas sueltas',pw:'Kg por varilla',s:su,o:[{m:'',w:e[0]||0,pw:e[1]||0}]}}
+ if(kg&&/^ALAMBRE/.test(d)&&/^(PP ALAMBRE|ALAMBRE PULIDO|ALAMBRE CORRUGADO)$/.test(a.g)){const L=(E.tr[a.c.replace(/^0+/,'')]||[]).map(([k,l,w])=>w?{m:'Dona',w,l:0,km:0}:{m:'',w:+(k*l).toFixed(1),l,km:k});return{q:'Carretes',w:'Kg por carrete',l:1,s:su,te:!L.length,o:L.length?L:[{m:'',w:0,l:0,km:teor(d)}]}}
+ return{q:'Bultos',w:cap(U)+' por bulto',s:su,o:[]}};
+/* cuentas: acepta 12×4+8 en cualquier campo de cantidad */
+const ex=v=>{const s=String(v??'').replace(/\s/g,'').replace(/[xX*]/g,'×').replace(/÷/g,'/').replace(/−/g,'-');if(!/[×/+-]/.test(s.slice(1)))return num(s);let t=0;
+ for(const g of s.match(/[+-]?[^+-]+/g)||[]){const P=g.replace(/^[+-]/,'').split(/(×|\/)/);let x=num(P[0]);for(let i=1;i<P.length;i+=2)if(P[i+1])x=P[i]=='×'?x*num(P[i+1]):x/num(P[i+1]);t+=g[0]=='-'?-x:x}
+ return Number.isFinite(t)?+t.toFixed(6):0};
+const TEC=[['C','C'],['÷','÷'],['×','×'],['⌫','B'],['7'],['8'],['9'],['−','−'],['4'],['5'],['6'],['+','+'],['1'],['2'],['3'],['=','='],['0'],['.'],['Siguiente','N']];
+let KI=null,KF=false;const tactil=matchMedia('(pointer:coarse)').matches;
+const kpH=()=>`<div id="kp" hidden><div class="kb"><span id="ke" aria-live="polite"></span><button class="p" form="fo" id="ka">Agregar</button></div><div class="kt">${TEC.map(([t,k])=>`<button type="button" tabindex="-1" data-kk="${k||t}" ${k=='B'?'aria-label="Borrar"':''} class="${k?'op':''}${k=='N'?' nx':''}">${t}</button>`).join('')}</div></div>`;
+const kCampos=()=>[...dlg.querySelectorAll('.kn')].filter(x=>x.offsetParent);
+function kVe(){const k=$('#kp');if(!k)return;k.hidden=!(tactil&&KI);if(k.hidden)return;const v=KI.value,o=/[×÷/+−-]/.test(v.slice(1));$('#ke').textContent=o?v+' = '+nf(ex(v)):v||'0';const g=$('#fg');$('#ka').textContent=g.textContent.replace(/, total.*/,'');$('#ka').disabled=g.disabled;const L=kCampos();$('[data-kk=N]',k).textContent=L.at(-1)==KI?'Ocultar':'Siguiente'}
+const kIgual=e=>{if(/[×÷*/+−xX-]/.test(e.value.slice(1)))e.value=ex(e.value)||''};
+function kTecla(k){const e=KI;if(!e)return;if(k=='N'){kIgual(e);e.dispatchEvent(new Event('input',{bubbles:true}));const L=kCampos(),n=L[L.indexOf(e)+1];return n?n.focus():e.blur()}
+ if(k=='C')e.value='';else if(k=='B')e.value=KF?'':e.value.slice(0,-1);else if(k=='='){kIgual(e)}else{const op=/[÷×−+]/.test(k);if(op){if(!e.value&&k!='−')return;e.value=e.value.replace(/[÷×−+]$/,'')+k}else e.value=(KF?'':e.value)+k}
+ KF=k=='=';e.setSelectionRange(e.value.length,e.value.length);e.dispatchEvent(new Event('input',{bubbles:true}))}
+document.addEventListener('pointerdown',ev=>{if(ev.target.closest('#kp'))ev.preventDefault()});document.addEventListener('mousedown',ev=>{if(ev.target.closest('#kp'))ev.preventDefault()});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-kk]');if(b)kTecla(b.dataset.kk)});
+document.addEventListener('focusin',ev=>{if(ev.target.classList.contains('kn')){KI=ev.target;KF=true;kVe();if(tactil)setTimeout(()=>KI?.scrollIntoView({block:'center'}),30)}});
+document.addEventListener('focusout',ev=>{if(ev.target==KI){kIgual(KI);KI=null;setTimeout(kVe,0)}});
+document.addEventListener('keydown',ev=>{if(ev.key=='='&&ev.target.classList?.contains('kn')){ev.preventDefault();kIgual(ev.target);ev.target.dispatchEvent(new Event('input',{bubbles:true}))}});
+
 /* ---------- hoja de captura ---------- */
 let F=null;
-const pres=a=>{const L=(CAT.p[a.k.replace(/-\d/,'-1')]||[]).map(([m,w,pw])=>({m,w:w||0,pw:pw||0})),s=new Set(L.map(x=>x.m+x.w));
+const pres=a=>{const M=emp(a);if(M){if(M.solo)return[];const L=[...M.o],s=new Set(L.map(x=>x.m+x.w));for(const e of Object.values(S.conteos).sort((x,y)=>y.t-x.t))if(e.k==a.k&&e.q&&e.w&&L.length<8&&!s.has((e.m||'')+e.w)){s.add((e.m||'')+e.w);L.push({m:e.m||'',w:e.w,pw:e.pw||M.o[0]?.pw||0,l:e.l||0,km:e.l?+(e.w/e.l).toFixed(4):0})}return L}
+ const L=(CAT.p[a.k.replace(/-\d/,'-1')]||[]).map(([m,w,pw])=>({m,w:w||0,pw:pw||0})),s=new Set(L.map(x=>x.m+x.w));
  for(const e of Object.values(S.conteos))if(e.k==a.k&&e.w&&!s.has((e.m||'')+e.w)){s.add((e.m||'')+e.w);L.push({m:e.m||'',w:e.w,pw:e.pw||0})}return L};
 const ultUb=()=>ub||(ub=Object.values(S.conteos).filter(e=>e.inv==R.v).sort((a,b)=>b.t-a.t)[0]?.u||'');
-function abre(k){const a=art[k],p=pres(a)[0]||{};F={k,a,id:null,m:p.m||'',w:p.w||'',pw:p.pw||'',neg:false};
+function abre(k){const a=art[k],M=emp(a),PR=pres(a),ue=M&&M.o.length>1&&Object.values(S.conteos).filter(e=>e.k==k&&e.w&&e.q).sort((x,y)=>y.t-x.t)[0],p=ue&&PR.find(x=>x.m==(ue.m||'')&&x.w==ue.w)||PR[0]||{};F={k,a,id:null,m:p.m||'',w:p.w||'',pw:p.pw||'',neg:false};
  const mp=esMP(a),pz=mp&&!esRollo(a)&&!/ROLLO/.test(a.d);
- const inp=(i,l,v,st)=>`<label for="${i}">${l}${st?`<span class="st"><button type="button" data-a="st" data-i="${i}" data-n="-1" aria-label="Quitar uno">−</button><input id="${i}" inputmode="decimal" autocomplete="off" value="${v}"><button type="button" data-a="st" data-i="${i}" data-n="1" aria-label="Sumar uno">+</button></span>`:`<input id="${i}" inputmode="decimal" autocomplete="off" value="${v}">`}</label>`;
+ const inp=(i,l,v,st)=>`<label for="${i}">${l}${st?`<span class="st"><button type="button" data-a="st" data-i="${i}" data-n="-1" aria-label="Quitar uno">−</button><input id="${i}" class="kn" inputmode="${tactil?'none':'text'}" autocomplete="off" value="${v||''}"><button type="button" data-a="st" data-i="${i}" data-n="1" aria-label="Sumar uno">+</button></span>`:`<input id="${i}" class="kn" inputmode="${tactil?'none':'text'}" autocomplete="off" value="${v||''}">`}</label>`;
  const B=bul(a,2),B1=bul(a,1),cap=s=>s[0].toUpperCase()+s.slice(1);
  dlg.innerHTML=`<div class="dh"><div class="w"><div class="row"><div class="g"><h2>${h(a.d)}</h2><span class="mut">${h(a.c)}, almacén ${h(a.alm)}</span></div><button data-a="x">Listo</button></div><div class="tri" id="ft"></div></div></div>
  <div class="db"><div class="w"><form id="fo" class="ed"><p class="cap" style="margin-top:0">Ubicación</p><div class="chips wrap" id="fu"></div><div id="fnu"></div>
  ${mp?`<button type="button" data-a="pp" id="fpp" aria-pressed="false" style="width:100%;margin-top:10px">En proceso (PP), consumiéndose en la nave</button>`:''}
  <label style="margin-top:10px" for="fc">Comentario de la ubicación<input id="fc" autocomplete="off" placeholder="Ej. pasillo 8 abajo"></label><div class="chips" id="fcr" style="margin-top:8px"></div>
- ${mp?`<p class="cap">Marca y peso del ${B1}</p><div class="chips wrap" id="fm"></div>`:''}
- <div class="f">${inp('fq',cap(B),'',1)}${inp('fw',mp?'Kg por '+B1:cap(um(a,2))+' por bulto',F.w)}
+ ${mp?`<p class="cap">Marca y peso del ${B1}</p><div class="chips wrap" id="fm"></div>`:PR.length>1?`<p class="cap">${M.l?'Carrete':/^Atado/.test(M.q)?'Tipo de atado':'Empaque'}</p><div class="chips wrap" id="fm"></div>`:''}
+ <div class="f">${mp?inp('fq',cap(B),'',1)+inp('fw','Kg por '+B1,F.w):M.solo?'':inp('fq',M.q,'',1)+(M.l?inp('fme','Metros por carrete',p.l)+inp('fkm','Kg por metro',p.km):'')+inp('fw',M.w,F.w)+(M.p?inp('fp',M.p,'',1)+inp('fpw',M.pw,F.pw):'')+`<input type="hidden" id="fb" value="${h(F.m)}">`}
  ${mp?`<label class="full" for="fb">Marca<input id="fb" autocomplete="off" value="${h(F.m)}"></label>`:''}
  ${pz?inp('fp','Piezas sueltas','',1)+inp('fpw','Kg por pieza',F.pw):''}
- <div class="full"><label for="fs">${mp?'Kilos directos (báscula o reclasificación)':cap(um(a,2))+(a.u=='KG'?' directos':' sueltas')}</label><div class="st"><input id="fs" inputmode="decimal" autocomplete="off"><button type="button" data-a="neg" style="width:auto;padding-inline:14px;font-size:15px" aria-pressed="false" id="fn">Restar</button></div></div></div>
+ <div class="full"><label for="fs">${mp?'Kilos directos (báscula o reclasificación)':M.s}</label><div class="st"><input id="fs" class="kn" inputmode="${tactil?'none':'text'}" autocomplete="off"><button type="button" data-a="neg" style="width:auto;padding-inline:14px;font-size:15px" aria-pressed="false" id="fn">Restar</button></div></div></div>
  <button class="p big" id="fg">Agregar</button><button type="button" class="t" data-a="noed" id="ne" hidden>Cancelar edición</button></form>
- <h2 style="font-size:19px;margin-top:22px">Lo que llevas</h2><p class="mut" id="fpt"></p><div id="fl"></div><div id="ff2"></div><div id="fa"></div></div></div>`;
+ <h2 style="font-size:19px;margin-top:22px">Lo que llevas</h2><p class="mut" id="fpt"></p><div id="fl"></div><div id="ff2"></div><div id="fa"></div></div></div>${kpH()}`;KI=null;
  dlg.showModal();dlg.scrollTop=0;refF()}
-function leeF(){const g=i=>num($('#'+i)?.value),mp=esMP(F.a);let w=g('fw');if(mp&&w>0&&w<20)w*=1000;return{q:g('fq'),w,p:g('fp'),pw:g('fpw'),s:g('fs')*(F.neg?-1:1)}}
-function refF(){refFo();const o=C.todos.find(x=>x.a.k==F.k)||{a:F.a,es:[],fis:0,aj:{}},a=F.a,u=ultUb();
+function leeF(){const g=i=>ex($('#'+i)?.value),mp=esMP(F.a);let w=g('fw');if(mp&&w>0&&w<20)w*=1000;return{q:g('fq'),w,l:g('fme'),p:g('fp'),pw:g('fpw'),s:g('fs')*(F.neg?-1:1)}}
+function refF(){refFo();const M=emp(F.a);const o=C.todos.find(x=>x.a.k==F.k)||{a:F.a,es:[],fis:0,aj:{}},a=F.a,u=ultUb();
  const e=leeF(),t=tot(e),pv=o.fis+(F.id?0:t);
  $('#ft').innerHTML=`<span><b>${val(a,o.fis)}</b>Físico</span><span><b>${o.sis!=null?val(a,o.sis):'–'}</b>Sistema</span><span><b>${o.dif!=null?dt(o):'–'}</b>Diferencia</span>`;
  $('#fu').innerHTML=ubis(sDe(C.inv)).map(x=>`<button type="button" data-a="ub" data-i="${h(x)}" aria-pressed="${x==u}">${h(x)}</button>`).join('')+'<button type="button" class="mas" data-a="masu">Agregar ubicación</button>';
  const rc=[...new Set(Object.values(S.conteos).filter(x=>x.inv==R.v&&x.u==u&&x.c).sort((x,y)=>y.t-x.t).map(x=>x.c))].slice(0,6);
  $('#fcr').innerHTML=rc.map(x=>`<button type="button" data-a="com" data-i="${h(x)}">${h(x)}</button>`).join('');
- if($('#fm'))$('#fm').innerHTML=pres(a).map(p=>`<button type="button" data-a="mp" data-m="${h(p.m)}" data-w="${p.w}" data-pw="${p.pw}" aria-pressed="${p.m==$('#fb').value.trim()&&p.w==e.w}">${h(p.m||'Sin marca')} ${p.w?nf(p.w,0)+' kg':''}</button>`).join('');
- $('#fpp')?.setAttribute('aria-pressed',!!F.pp);const b=$('#fg');b.textContent=F.id?'Guardar cambio: '+nf(t)+' '+um(a,t):t?(t<0?'Restar ':'Sumar ')+nf(Math.abs(t))+' '+um(a,t)+(o.fis?', total '+val(a,pv):''):'Agregar';b.disabled=!t||!u;if(!u)b.textContent='Elige la ubicación';
+ if($('#fm'))$('#fm').innerHTML=pres(a).map(p=>`<button type="button" data-a="mp" data-m="${h(p.m)}" data-w="${p.w}" data-pw="${p.pw}" data-l="${p.l||''}" data-km="${p.km||''}" aria-pressed="${p.m==$('#fb').value.trim()&&p.w==e.w}">${M?h([p.m,p.l?nf(p.l)+' m':nf(p.w)+' '+(a.u=='KG'?'kg':um(a,2))].filter(Boolean).join(', ')):h(p.m||'Sin marca')+' '+(p.w?nf(p.w,0)+' kg':'')}</button>`).join('');
+ $('#fpp')?.setAttribute('aria-pressed',!!F.pp);const b=$('#fg');b.textContent=F.id?'Guardar cambio: '+nf(t)+' '+um(a,t):t?(t<0?'Restar ':'Sumar ')+nf(Math.abs(t))+' '+um(a,t)+(o.fis?', total '+val(a,pv):''):'Agregar';b.disabled=!t||!u;if(!t&&M&&e.q&&!e.w)b.textContent='Falta '+M.w.toLowerCase();else if(!t&&e.p&&!e.pw&&M?.pw)b.textContent='Falta '+M.pw.toLowerCase();if(!u)b.textContent='Elige la ubicación';kVe();
  $('#ne').hidden=!F.id;const pt=esPP(o.es);$('#fpt').textContent=pt?`Incluye ${val(a,pt)} en proceso (PP).`:'';
- const fx=x=>x.w||x.pw?[x.q&&x.w?`${nf(x.q)} × ${nf(x.w)}`:'',x.p&&x.pw?`${nf(x.p)} pz × ${nf(x.pw)}`:'',x.s?sg(x.s):''].filter(Boolean).join(' + ').replace(/\+ \+/g,'+').replace(/\+ -/g,'− '):nf(x.s||0);
+ const fx=x=>M&&(x.q||x.p)?[x.q&&x.w?`${nf(x.q)} ${(M.q||'Bultos').toLowerCase()} × ${x.l?nf(x.l)+' m':nf(x.w)}`:'',x.p&&x.pw?`${nf(x.p)} ${(M.p||'pz').toLowerCase()} × ${nf(x.pw)}`:'',x.s?sg(x.s):''].filter(Boolean).join(' + ').replace(/\+ \+/g,'+').replace(/\+ [-−]/g,'− '):x.w||x.pw?[x.q&&x.w?`${nf(x.q)} × ${nf(x.w)}`:'',x.p&&x.pw?`${nf(x.p)} pz × ${nf(x.pw)}`:'',x.s?sg(x.s):''].filter(Boolean).join(' + ').replace(/\+ \+/g,'+').replace(/\+ -/g,'− '):nf(x.s||0);
  const el=document.activeElement;if(!el?.closest?.('#fl'))$('#fl').innerHTML=o.es.length?`<ul class="l">${o.es.map(x=>`<li><div class="row"><button class="it g" style="border:0;background:none" data-a="ed" data-i="${h(x.i)}"><b>${fx(x)}</b><span class="n">${val(a,tot(x))}</span><small>${h([x.u||'Sin ubicación',x.c].filter(Boolean).join(', '))}${x.pp?' · <span class="tag">PP</span>':''}${x.m&&x.w?' · '+h(x.m):''}${x.porN?' · '+h(x.porN):''}</small><small class="r">${hr(x.t)}</small></button><button class="t d ed" data-a="qe" data-i="${h(x.i)}" aria-label="Quitar este conteo">Quitar</button></div></li>`).join('')}</ul>`:`<p class="mut">Aún no hay conteos de este artículo.</p><button type="button" class="ed" data-a="cero" style="margin-top:8px">No hay existencia, contar en 0</button>`;
  if(!el?.closest?.('#fa'))$('#fa').innerHTML=o.cont&&o.dif!=null?`<div class="z" style="margin-top:20px"><h2 style="font-size:19px;margin-top:0">Ajuste</h2>
  ${o.hubo?`<p style="margin-bottom:8px">En el sistema pasó de ${val(a,o.ini)} a ${val(a,o.ult)} durante el conteo. <span class="ed">¿Contaste antes o después de ese movimiento?</span></p><div class="chips wrap ed"><button type="button" data-a="mom" data-i="antes" aria-pressed="${o.aj.mom=='antes'}">Antes</button><button type="button" data-a="mom" data-i="despues" aria-pressed="${o.aj.mom=='despues'}">Después</button></div>`:''}
@@ -448,10 +482,10 @@ const A={
   const y=ubis(x).find(z=>norm(z)==norm(n));if(!y)put('ubic',uid(),{suc:x,n,t:Date.now()});ub=y||n;$('#fnu').innerHTML='';refF();toast(y?'Esa ubicación ya existía':'Ubicación agregada en '+SUC[x].n)},
  qu:i=>{const u=S.ubic[i];put('ubic',i,null);if(ub==u?.n)ub='';panU();refF();toast('Ubicación quitada. Lo ya contado ahí se conserva.',()=>{put('ubic',i,u);if($('#nu'))panU()})},
  ub:i=>{ub=i;$('#fc').value='';refF()},com:i=>{$('#fc').value=i},
- mp:(i,b)=>{$('#fb').value=b.dataset.m;$('#fw').value=+b.dataset.w||'';if($('#fpw'))$('#fpw').value=+b.dataset.pw||'';refF()},
- st:(i,b)=>{const e=$('#'+i);e.value=Math.max(0,num(e.value)+ +b.dataset.n)||'';refF()},
+ mp:(i,b)=>{$('#fb').value=b.dataset.m;$('#fw').value=+b.dataset.w||'';if($('#fpw')&&+b.dataset.pw)$('#fpw').value=+b.dataset.pw;if($('#fme')){$('#fme').value=+b.dataset.l||'';$('#fkm').value=+b.dataset.km||''}refF()},
+ st:(i,b)=>{const e=$('#'+i);e.value=Math.max(0,ex(e.value)+ +b.dataset.n)||'';refF()},
  neg:(i,b)=>{F.neg=!F.neg;b.setAttribute('aria-pressed',F.neg);refF()},
- ed:i=>{const e=S.conteos[i];if(!e||!C.inv._ed)return;F.id=i;F.pp=!!e.pp;ub=e.u||ub;const s=(k,v)=>{if($('#'+k))$('#'+k).value=v||''};s('fq',e.q);s('fw',e.w);s('fp',e.p);s('fpw',e.pw);s('fs',Math.abs(e.s||0));s('fb',e.m);s('fc',e.c);F.neg=(e.s||0)<0;$('#fn').setAttribute('aria-pressed',F.neg);document.activeElement?.blur();refF();dlg.scrollTo({top:0})},
+ ed:i=>{const e=S.conteos[i];if(!e||!C.inv._ed)return;F.id=i;F.pp=!!e.pp;ub=e.u||ub;const s=(k,v)=>{if($('#'+k))$('#'+k).value=v||''};s('fq',e.q);s('fw',e.w);s('fme',e.l);s('fkm',e.l?+(e.w/e.l).toFixed(4):'');s('fp',e.p);if(e.pw||esMP(F.a))s('fpw',e.pw);s('fs',Math.abs(e.s||0));s('fb',e.m);s('fc',e.c);F.neg=(e.s||0)<0;$('#fn').setAttribute('aria-pressed',F.neg);document.activeElement?.blur();refF();dlg.scrollTo({top:0})},
  noed:()=>{limpia();refF()},
  qe:i=>{const e=S.conteos[i];if(F.id==i)limpia();document.activeElement?.blur();put('conteos',i,null);toast('Conteo quitado',()=>put('conteos',i,e))},
  cero:()=>{document.activeElement?.blur();put('conteos',uid(),{inv:R.v,k:F.k,q:0,w:0,p:0,pw:0,s:0,m:'',u:'',c:'Sin existencia',t:Date.now()})},
@@ -468,12 +502,12 @@ const A={
  xls:async()=>{if(!window.XLSX)return toast('El módulo de Excel no ha cargado. Revisa tu señal.');try{await dl.save({filename:`${C.inv.fecha} Conciliacion ${SUC[sDe(C.inv)].n.replace('.','')} ${titulo(C.inv)}.xlsx`.normalize('NFD').replace(/[\u0300-\u036f,\/]/g,''),data:new Blob([xlsx()])});toast('Archivo listo')}catch{toast('No se pudo descargar. Intenta de nuevo.')}}};
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(b)A[b.dataset.a]?.(b.dataset.i,b)});
 document.addEventListener('keydown',ev=>{if(ev.target.id=='nu'&&ev.key=='Enter'){ev.preventDefault();A.gu()}});
-document.addEventListener('input',ev=>{if(ev.target.id=='uc')return busca2();if(ev.target.id=='q'){busca=ev.target.value;cuerpo()}else if(F&&ev.target.closest('#fo'))refF()});
+document.addEventListener('input',ev=>{if(ev.target.id=='uc')return busca2();if(ev.target.id=='q'){busca=ev.target.value;cuerpo()}else if(F&&ev.target.closest('#fo')){if(/^f(me|km)$/.test(ev.target.id))$('#fw').value=+(ex($('#fme').value)*ex($('#fkm').value)).toFixed(1)||'';refF()}});
 document.addEventListener('change',ev=>{if(ev.target.id=='fcat'){fcat=ev.target.value;fgru=null;ev.target.blur();cuerpo()}if(ev.target.id=='fgru'){fgru=ev.target.value=='*'?null:ev.target.value;ev.target.blur();cuerpo()}if(ev.target.id=='foto'&&ev.target.files[0]){const f=ev.target.files[0];ev.target.value='';tomaFoto(f)}if(ev.target.id=='fan')setAj({nota:ev.target.value.trim()})});
 document.addEventListener('submit',ev=>{ev.preventDefault();if(/^en\d$/.test(ev.target.id))return daEntrada(ev);
  if(ev.target.id=='fo'){const e=leeF(),u=ultUb();if(!tot(e)||!u)return;const old=F.id&&S.conteos[F.id],id=F.id||uid();
-  if(!e.q&&!esMP(F.a))e.w=0;if(!e.q&&esMP(F.a)&&!e.p)e.w=0;if(!e.p)e.pw=0;
-  const d={inv:R.v,k:F.k,...e,m:e.w||e.pw?$('#fb')?.value.trim().toUpperCase()||'':'',u,c:$('#fc').value.trim(),pp:!!F.pp,t:old?old.t:Date.now()};limpia();
+  if(!e.q&&!esMP(F.a))e.w=0;if(!e.q)e.l=0;if(!e.q&&esMP(F.a)&&!e.p)e.w=0;if(!e.p)e.pw=0;
+  const d={inv:R.v,k:F.k,...e,m:e.w||e.pw?(esMP(F.a)?$('#fb').value.trim().toUpperCase():$('#fb')?.value)||'':'',u,c:$('#fc').value.trim(),pp:!!F.pp,t:old?old.t:Date.now()};limpia();
   put('conteos',id,d);if(!dentroDe(S.inv[R.v])(F.a))refF();toast(old?'Cambio guardado':'Sumado en '+u+(d.pp?', PP':''))}
  if(ev.target.id=='ff'){const d=$('#xd').value.trim().toUpperCase();if(!d)return;const t=$('#xt').value,w=t=='R'||t=='A',c=$('#xc').value.trim()||'S/C',pf=SUC[sDe(C.inv)].p,k='x'+uid()+'-'+pf+(w?'003':'001');
   const a={k,c,d:t=='R'&&!/ALAMBR|ROLLO/.test(d)?d+' (ROLLO)':d,g:w?(t=='R'?'ALAMBRON':'REDONDO'):'FUERA DE CATALOGO',cat:'',u:w?'KG':t,alm:pf+(w?'003':'001')};art[k]=a;
