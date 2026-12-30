@@ -219,7 +219,7 @@ function calc(id){
    let base=v[0],duda=0;const t0=es[0]?.t,t1=es[es.length-1]?.t;
    for(let j=1;j<v.length;j++){const c=v[j]-v[j-1];if(Math.abs(c)<5e-4||!o.cont)continue;
     if(o.aj.mom=='despues')base+=c;else if(o.aj.mom=='antes');else if(t0>=snaps[j].t)base+=c;else if(t1>snaps[j-1].t){duda=1;base+=c}}
-   o.duda=!!duda;o.sis=o.cont?base:o.ult;if(o.cont){o.pr=o.aj.pr||0;o.co=o.aj.co||0;const esp=o.sis+o.pr-o.co;o.dif=o.fis-esp;if(Math.abs(o.dif)<5e-4)o.dif=0;const mx=Math.max(o.fis,esp);o.conf=mx>0?Math.max(0,Math.min(o.fis,esp)/mx):1}}
+   o.duda=!!duda;o.sis=o.cont?base:o.ult;if(o.cont){o.pr=o.aj.pr||0;o.co=o.aj.co||0;const esp=o.sis+o.pr-o.co;o.dif=o.fis-esp;const cua=o.a.u=='KG'&&Math.abs(o.dif)<1;if(cua)o.dif=0;if(Math.abs(o.dif)<5e-4)o.dif=0;const mx=Math.max(o.fis,esp);o.conf=cua?1:mx>0?Math.max(0,Math.min(o.fis,esp)/mx):1}}
   o.act=o.cont||Math.abs(o.ini||0)>.01||Math.abs(o.ult||0)>.01;out.push(o)}
  out.sort((x,y)=>x.a.alm==y.a.alm?(x.a.c.padStart(10,'0')<y.a.c.padStart(10,'0')?-1:1):x.a.alm<y.a.alm?-1:1);
  const act=out.filter(o=>o.act),c=act.filter(o=>o.cont),cs=c.filter(o=>o.conf!=null);
