@@ -372,16 +372,21 @@ function leeBom(buf){const wb=XLSX.read(buf,{type:'array'});for(const n of wb.Sh
   /* en artículos por kilo, el material debe sumar cerca de 1 kg; si no, se reparte a 1 */
   for(const y of Object.values(P)){const t=y.m.reduce((s,z)=>s+z[1],0);if(y.u=='KG'&&y.m.every(z=>z[2]=='KG')&&(t<.5||t>1.5)){y.m=y.m.map(([m,q,u])=>[m,q/t,u]);y.fix=1}}
   if(Object.keys(P).length)return{k:'bom',P,T,t:Date.now()}}return null}
-const co0=a=>a.k.split('-')[0];
+const co0=a=>a.k[0]=='x'&&/\d/.test(a.c)?cod(a.c).replace(/[^\w]/g,'_'):a.k.split('-')[0];
 function expl(c,st=''){if(memoE.has(c))return memoE.get(c);const y=BOM.P[c],o={};if(!y||st.includes('|'+c+'|'))return{[c]:1};for(const[m,q]of y.m){const z=expl(m,st+'|'+c+'|');for(const k in z)o[k]=(o[k]||0)+z[k]*q}memoE.set(c,o);return o}
 const famN=(c,d)=>{const m=d.match(/^ALAMBRON ([\d.]+)/);return m?'Alambrón '+(+m[1]).toFixed(2)+' mm':d?d[0]+d.slice(1).toLowerCase():c};
+/* cada segunda con los grupos de primera de donde sale */
+const SEG=[[/^MALLA ROLLO/,a=>a.g=='MALLA SOLDADA'&&/ROLLO/.test(a.d)],[/^MALLA/,a=>a.g=='MALLA SOLDADA'&&/HOJA/.test(a.d)],[/^CASTILLO EN HOJA/,a=>a.g=='CASTILLO EN HOJA'],[/^CASTILLO DOB/,a=>a.g=='CASTILLO DOBLADO'],[/^ESTRIBO/,a=>a.g=='ESTRIBOS'],[/^VARILLIN/,a=>a.g=='VARILLA GRADO 60'],[/^CLAVO EN ROLLO/,a=>a.g=='CLAVO EN ROLLO'],[/^CLAVO CONC/,a=>a.g=='CLAVO CONCRETO'],[/^CLAVO/,a=>a.g=='CLAVOS'],[/^ARMADURA/,a=>a.g=='ARMADURA'],[/^SEMIFLECHA/,a=>a.g=='SEMIFLECHA'],[/^ALAMBRE DE P/,a=>a.g=='ALAMBRE DE PÚAS'],[/^ALAMBRE PUL/,a=>a.g=='ALAMBRE PULIDO'],[/^ALAMBRE REC/,a=>/^ALAMBRE RECOCIDO/.test(a.g)]];
+const segD=a=>/SEGUNDA/.test(a.d)&&a.u=='KG'?SEG.find(x=>x[0].test(a.d))?.[1]:null;
 function concil(){const G=CA||C,F={},sin=[],nD={};for(const a of Object.values(art))nD[co0(a)]??=a.d;const de=c=>nD[c]||BOM.T[c]||BOM.P[c]?.d||c,ex0=new Set(G.act.map(o=>co0(o.a)));
- for(const o of G.act){const c=co0(o.a),mp=!BOM.P[c];if(mp&&BOM.T[c]==null&&!/^ALAMBRON [\d.]/.test(o.a.d)){if(o.cont&&o.dif)sin.push(o);continue}
+ const sg2=[];
+ for(const o of G.act){const c=co0(o.a),mp=!BOM.P[c];if(segD(o.a)){if(o.cont&&o.dif)sg2.push(o);continue}if(mp&&BOM.T[c]==null&&!/^ALAMBRON [\d.]/.test(o.a.d)){if(o.cont&&o.dif)sin.push(o);continue}
   if(o.cont&&!o.dif)continue;const t=mp?'MP':/PROCESO/.test(o.a.cat||BOM.P[c].c)?'PP':'PT',Z=expl(c),n0=o.cont?o.dif:o.ult||0;
   for(const m in Z){const k=famN(m,de(m)),f=F[k]??={k,MP:0,PP:0,PT:0,L:[],s:[],au:new Set()};const v=n0*Z[m];if(!o.cont){if(Math.abs(v)>1){const y=f.s.find(x=>x.o==o);y?y.v+=v:f.s.push({o,v})}continue}
    f[t]+=v;const y=f.L.find(x=>x.o==o);y?y.v+=v:f.L.push({o,t,v});if(!mp&&!ex0.has(m))f.au.add(de(m))}}
+ const SG=sg2.map(o=>{const es=segD(o.a),Q=Object.values(F).flatMap(f=>f.L.filter(x=>x.t=='PT'&&!x.seg&&es(x.o.a)&&x.v*o.dif<0).map(x=>({f,x}))),t=Q.reduce((s,q)=>s+Math.abs(q.x.v),0),cu=Math.min(t,Math.abs(o.dif)),sn=o.dif<0?-1:1,m=new Map();for(const{f,x}of Q)m.set(f,(m.get(f)||0)+Math.abs(x.v)/t*cu*sn);for(const[f,v]of m){f.PT+=v;f.L.push({o,t:'PT',v,seg:1})}return{o,cu,re:o.dif-cu*sn,pr:[...new Set(Q.map(q=>q.x.o))]}});
  const L=Object.values(F).filter(f=>f.L.length).map(f=>({...f,n:f.MP+f.PP+f.PT,...dicta(f)})).sort((a,b)=>Math.abs(b.n)-Math.abs(a.n));
- return{L,sin,T:L.reduce((s,f)=>({MP:s.MP+f.MP,PP:s.PP+f.PP,PT:s.PT+f.PT}),{MP:0,PP:0,PT:0})}}
+ return{L,sin,SG,T:L.reduce((s,f)=>({MP:s.MP+f.MP,PP:s.PP+f.PP,PT:s.PT+f.PT}),{MP:0,PP:0,PT:SG.reduce((s,x)=>s+x.re,0)})}}
 const tn=n=>nf(n/1000,2)+' t',tsg=n=>(n>=5?'+':'')+tn(Math.abs(n)<5?0:n);
 function dicta(f){const M=f.L.filter(x=>x.t=='MP'),mas=M.filter(x=>x.v>0),men=M.filter(x=>x.v<0),su=L=>Math.abs(L.reduce((s,x)=>s+x.v,0)),X=[],tol=100,cr=Math.min(su(mas),su(men)),g=o=>o.a.d.replace(/^ALAMBRON [\d.]+ (MM )?(EN )?/,'');
  if(cr>tol)X.push(`<b>Posible cruce de código por ${tn(cr)}:</b> sobra en ${h(mas.map(x=>g(x.o)).join(', '))} y falta en ${h(men.map(x=>g(x.o)).join(', '))}.`);
@@ -389,13 +394,16 @@ function dicta(f){const M=f.L.filter(x=>x.t=='MP'),mas=M.filter(x=>x.v>0),men=M.
  [a,b]=par(a,b,(z,f)=>f?`<b>El PP a favor cubre ${z} de la MP en contra.</b> Revisa si falta registrar esa producción de PP.`:`<b>Sobra MP y falta PP por ${z}.</b> Revisa si se cargó PP de más o quedó PP sin contar.`);
  [a,c]=par(a,c,(z,f)=>f?`<b>El PT a favor cubre ${z} de la MP en contra.</b> Puede ser PT que no se ha ingresado.`:`<b>Sobra MP y falta PT por ${z}.</b> Revisa si se ingresó PT de más o quedó PT sin contar.`);
  [b,c]=par(b,c,(z,f)=>f?`<b>El PT a favor cubre ${z} del PP en contra.</b> Puede ser PT que no se ha ingresado.`:`<b>Sobra PP y falta PT por ${z}.</b> Revisa si se ingresó PT que sigue en proceso.`);
+ for(const x of f.L.filter(x=>x.seg&&Math.abs(x.v)>tol))X.unshift(x.v>0?`<b>${h(x.o.a.d)} cubre ${tn(x.v)}</b> del producto de primera que falta.`:`<b>Falta segunda por ${tn(-x.v)}</b> (${h(x.o.a.d)}) y sobra producto de primera.`);
+ const pd=c>tol&&a>tol?c:0;if(pd)X.push(`<b>Sobra PT por ${tn(c)} y también sobra MP.</b> Al ingresar ese PT, el sistema descarga esa MP y su sobrante sube de ${tn(a)} a ${tn(a+c)}. El PT no explica el sobrante: revisa la MP.`);
+ for(const{o,t}of f.L)if(t=='MP'&&o.hubo&&!o.duda){const de=Math.abs(o.sis-o.ult)<5e-4,al=o.fis-((de?o.ini:o.ult)+(o.pr||0)-(o.co||0));if(Math.abs(o.dif)-Math.abs(al)>1000&&Math.abs(al)<Math.abs(o.dif)/2)X.push(`<b>${h(o.a.d)} se tomó como contado ${de?'después':'antes'} del movimiento.</b> Si fue ${de?'antes':'después'}, su diferencia pasa de ${tsg(o.dif)} a ${tsg(al)}. Cámbialo en Disponible.`)}
  const n=a+b+c,ma=f.L.reduce((s,x)=>s+(x.v>0?x.v:0),0),me=f.L.reduce((s,x)=>s+(x.v<0?-x.v:0),0),cu=1-Math.abs(n)/Math.max(ma,me,1),e=Math.abs(n)<=Math.max(250,.05*Math.max(ma,me))?'si':cu>=.5?'parte':'no';
  if(e!='si')X.push(`<b class="${n<0?'neg':'pos'}">${n<0?'Faltan':'Sobran'} ${tn(Math.abs(n))} sin explicar.</b>`);
  return{e,X}}
 const EF={si:'Se compensa',parte:'Se compensa en parte',no:'Sin explicar'};
 function resMP(){const G=CA||C;if(!BOM)return`<div class="z"><b>Faltan los ensambles para relacionar MP, PP y PT</b><p class="mut">Un administrador general los sube una sola vez, con el Excel que trae las columnas Articulo, Material y Cantidad.</p></div>${cajaA()}`;
  if(!G.snaps.length)return'<p class="empty">Para conciliar primero sube el disponible inicial.</p>';if(!G.c.length)return'<p class="empty">La conciliación aparece en cuanto registres conteos.</p>';
- const{L,sin,T}=concil(),N=e=>L.filter(f=>f.e==e).length,V=L.filter(f=>fFa=='todas'||f.e==fFa),ne=T.MP+T.PP+T.PT,bar=(f,t,mx)=>{const v=f[t];return`<div class="cb"><span>${t}</span><i><u class="${v<0?'n':'p'}" style="width:${Math.min(50,Math.abs(v)/mx*50).toFixed(1)}%"></u></i><b class="${v<-5?'neg':v>5?'pos':''}">${tsg(v)}</b></div>`};
+ const{L,sin,SG,T}=concil(),N=e=>L.filter(f=>f.e==e).length,V=L.filter(f=>fFa=='todas'||f.e==fFa),ne=T.MP+T.PP+T.PT,bar=(f,t,mx)=>{const v=f[t];return`<div class="cb"><span>${t}</span><i><u class="${v<0?'n':'p'}" style="width:${Math.min(50,Math.abs(v)/mx*50).toFixed(1)}%"></u></i><b class="${v<-5?'neg':v>5?'pos':''}">${tsg(v)}</b></div>`};
  return`<p class="mut">Todo está convertido a toneladas de su materia prima según tus ensambles. En rojo falta, en ámbar sobra.</p>
  <div class="tri c4" style="margin-bottom:12px">${[['MP',T.MP],['PP',T.PP],['PT',T.PT],['Neto',ne]].map(([a,b])=>`<span><b class="${b<-5?'neg':'pos'}">${tsg(b)}</b>${a}</span>`).join('')}</div>
  <div class="chips wrap" role="group" aria-label="Filtrar">${[['todas','Todas',L.length],['no',EF.no,N('no')],['parte','En parte',N('parte')],['si','Se compensan',N('si')]].map(([i,t,n])=>`<button data-a="ffa" data-i="${i}" aria-pressed="${fFa==i}">${t} (${n})</button>`).join('')}</div>
@@ -405,13 +413,14 @@ function resMP(){const G=CA||C;if(!BOM)return`<div class="z"><b>Faltan los ensam
  ${f.s.length?`<p class="cap">Sin contar</p><ul class="l">${f.s.map(({o,v})=>`<li><button class="it" data-a="art" data-i="${h(o.a.k)}"><b>${h(o.a.d)}</b><span class="n mut" style="font-size:18px">${tn(v)}</span></button></li>`).join('')}</ul>`:''}
  ${f.e!='no'&&f.L.length>1&&G.inv._ed?`<button class="ed" data-a="fnota" data-i="${h(f.k)}" style="width:100%;margin-top:10px">Anotar en sus artículos que se compensan</button><p class="mut">Pone el comentario solo en los que no tienen. No cambia ningún ajuste.</p>`:''}`:''}
  <button class="t" data-a="fam" data-i="${h(f.k)}" style="padding-inline:0">${op?'Ocultar artículos':`Ver ${f.L.length} artículo${f.L.length==1?'':'s'}`}</button></section>`}).join('')||'<p class="empty">Ninguna materia prima con ese filtro.</p>'}
+ ${SG.length?`<h2>Segundas</h2><p class="mut">Se descuentan de las diferencias de su producto de primera.</p>${SG.map(({o,cu,re,pr})=>`<section class="fm"><button class="fh" data-a="art" data-i="${h(o.a.k)}"><span><b>${h(o.a.d)}</b><small class="${Math.abs(re)<=250?'':'pos'}">${Math.abs(re)<=250?'Se compensa':cu?'Se compensa en parte':'Sin compensar'}</small></span><span class="n ${o.dif<0?'neg':'pos'}">${tsg(o.dif)}</span></button><ul class="dx">${cu?`<li><b>${tn(cu)} se compensan con primera:</b> ${pr.map(x=>h(x.a.d)+' ('+sg(x.dif)+' '+um(x.a,x.dif)+')').join('; ')}.</li>`:'<li>No hay diferencias de primera que la compensen.</li>'}${Math.abs(re)>250?`<li><b class="${re<0?'neg':'pos'}">${re<0?'Faltan':'Sobran'} ${tn(Math.abs(re))}</b> que la primera no explica.</li>`:''}</ul></section>`).join('')}`:''}
  ${sin.length?`<h2>Con diferencia y sin ensamble (${sin.length})</h2><p class="mut">No se pueden relacionar con una materia prima.</p>${lista(sin,'dif')}`:''}
  ${cajaA()}`}
 document.addEventListener('change',async ev=>{const t=ev.target;if(!/^f(bom|kat)$/.test(t.id)||!t.files[0])return;const e=x=>{const p=$('#erb');if(p)p.textContent=x};e('Leyendo archivo…');
  const k=t.id=='fkat'?'cat':'bom';try{if(!window.XLSX)throw 0;const b=await t.files[0].arrayBuffer();t.value='';const z=k=='cat'?leeKat(b):leeBom(b);if(!z)return e(k=='cat'?'No encontré las columnas Articulo, Almacen y Grupo en ese archivo.':'No encontré las columnas Articulo, Material y Cantidad en ese archivo.');
   e('Guardando en Drive…');const x=await subeM(k,z);e('');t.blur();cuerpo();toast(x)}
  catch(x){e(!window.XLSX?'El lector de Excel no ha cargado. Revisa tu señal.':x.regla?x.message:x.message=='Sin respuesta'?'No se pudo guardar en Drive. Revisa tu señal e intenta de nuevo.':'No pude abrir ese archivo. Revisa que sea Excel.')}});
-const hojaMP=()=>{const{L}=concil(),R=[['MATERIA PRIMA','TIPO','SKU','DESCRIPCION','DIFERENCIA','UNIDAD','TONELADAS MP','RESULTADO']],q=n=>+(n/1000).toFixed(3);for(const f of L){R.push([f.k.toUpperCase(),'TOTAL','','','','',q(f.n),EF[f.e].toUpperCase()]);for(const t of['MP','PP','PT'])for(const x of f.L.filter(x=>x.t==t))R.push([f.k.toUpperCase(),t,x.o.a.c,x.o.a.d,+x.o.dif.toFixed(2),uni(x.o.a).toUpperCase(),q(x.v),x.o.aj.nota||''])}return R};
+const hojaMP=()=>{const{L,SG}=concil(),R=[['MATERIA PRIMA','TIPO','SKU','DESCRIPCION','DIFERENCIA','UNIDAD','TONELADAS MP','RESULTADO']],q=n=>+(n/1000).toFixed(3);for(const f of L){R.push([f.k.toUpperCase(),'TOTAL','','','','',q(f.n),EF[f.e].toUpperCase()]);for(const t of['MP','PP','PT'])for(const x of f.L.filter(x=>x.t==t))R.push([f.k.toUpperCase(),t,x.o.a.c,x.o.a.d,+x.o.dif.toFixed(2),uni(x.o.a).toUpperCase(),q(x.v),x.o.aj.nota||''])}for(const{o,re}of SG)if(Math.abs(re)>.5)R.push(['SEGUNDAS SIN COMPENSAR','PT',o.a.c,o.a.d,+o.dif.toFixed(2),'KG',q(re),o.aj.nota||'']);return R};
 function res0(m){
  {const ch=`<div class="chips" role="group" aria-label="Ver" style="margin-bottom:12px"><button data-a="vr" data-i="mp" aria-pressed="${vr=='mp'}">Conciliación</button><button data-a="vr" data-i="det" aria-pressed="${vr=='det'}">Detalle y Excel</button></div>`,b=$('.bar');if(b)b.hidden=vr=='mp';if(vr=='mp'){const H=ch+resMP();if(m._h!==H){m.innerHTML=H;m._h=H}return}m._h='';setTimeout(()=>{if(R.tab=='res'&&vr=='det'&&!$('[data-a=vr]',m))m.insertAdjacentHTML('afterbegin',ch)},0)}
  if(document.activeElement?.closest?.('#pz')&&$('#pz select'))return;const cz=$('#cz')?.innerHTML,bz=$('#bz .z')&&$('#bz').innerHTML,pz=$('#pz select')&&$('#pz').innerHTML;
@@ -699,7 +708,7 @@ document.addEventListener('submit',ev=>{ev.preventDefault();if(/^en\d$/.test(ev.
 dlg.addEventListener('close',()=>{if(dlg.open)return;F=null;TB=null;dlg.classList.remove('ancho');document.body.append(tst);pinta()});
 document.addEventListener('focusin',ev=>{if(ev.target.closest('.f')&&ev.target.tagName=='INPUT')ev.target.select?.()});
 /* aviso de version nueva */
-const VER='77c81df5d2';let eT='';
+const VER='77c81df5d3';let eT='';
 async function nueva(){if(document.hidden||$('#nv'))return;try{const e=(await fetch('./',{method:'HEAD',cache:'no-store'})).headers.get('etag');if(e&&e==eT)return;const t=await(await fetch('./?v='+Date.now(),{cache:'no-store'})).text(),v=(t.match(/const VER='(\w+)'/)||[])[1];eT=e;if(v&&v!=VER){const d=document.createElement('div');d.id='nv';d.setAttribute('role','status');d.innerHTML='<span>Hay una versión nueva de la app.</span><button data-a="recarga">Actualizar</button>';document.body.append(d)}}catch{}}
 A.recarga=()=>{guarda();location.reload()};
 setTimeout(nueva,8000);setInterval(nueva,600000);document.addEventListener('visibilitychange',()=>setTimeout(nueva,1500));
