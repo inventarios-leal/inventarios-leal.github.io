@@ -406,7 +406,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;if(!/^f(bom|kat)
  catch{e(window.XLSX?'No pude abrir ese archivo. Revisa que sea Excel.':'El lector de Excel no ha cargado. Revisa tu señal.')}});
 const hojaMP=()=>{const{L}=concil(),R=[['MATERIA PRIMA','TIPO','SKU','DESCRIPCION','DIFERENCIA','UNIDAD','TONELADAS MP','RESULTADO']],q=n=>+(n/1000).toFixed(3);for(const f of L){R.push([f.k.toUpperCase(),'TOTAL','','','','',q(f.n),EF[f.e].toUpperCase()]);for(const t of['MP','PP','PT'])for(const x of f.L.filter(x=>x.t==t))R.push([f.k.toUpperCase(),t,x.o.a.c,x.o.a.d,+x.o.dif.toFixed(2),uni(x.o.a).toUpperCase(),q(x.v),x.o.aj.nota||''])}return R};
 function res0(m){
- {const ch=`<div class="chips" role="group" aria-label="Ver" style="margin-bottom:12px"><button data-a="vr" data-i="mp" aria-pressed="${vr=='mp'}">Conciliación</button><button data-a="vr" data-i="det" aria-pressed="${vr=='det'}">Detalle y Excel</button></div>`,b=$('.bar');if(b)b.hidden=vr=='mp';if(vr=='mp'){m.innerHTML=ch+resMP();return}setTimeout(()=>{if(R.tab=='res'&&vr=='det'&&!$('[data-a=vr]',m))m.insertAdjacentHTML('afterbegin',ch)},0)}
+ {const ch=`<div class="chips" role="group" aria-label="Ver" style="margin-bottom:12px"><button data-a="vr" data-i="mp" aria-pressed="${vr=='mp'}">Conciliación</button><button data-a="vr" data-i="det" aria-pressed="${vr=='det'}">Detalle y Excel</button></div>`,b=$('.bar');if(b)b.hidden=vr=='mp';if(vr=='mp'){const H=ch+resMP();if(m._h!==H){m.innerHTML=H;m._h=H}return}m._h='';setTimeout(()=>{if(R.tab=='res'&&vr=='det'&&!$('[data-a=vr]',m))m.insertAdjacentHTML('afterbegin',ch)},0)}
  if(document.activeElement?.closest?.('#pz')&&$('#pz select'))return;const cz=$('#cz')?.innerHTML,bz=$('#bz .z')&&$('#bz').innerHTML,pz=$('#pz select')&&$('#pz').innerHTML;
  const mp=C.c.filter(o=>esMP(o.a)),pt=C.c.filter(o=>!esMP(o.a)),all=mp.flatMap(o=>o.es);
  const tb=(L,a)=>L.map(x=>`<tr><td>${h(x.k)}</td><td>${x.e.w?nf(x.q):x.p?nf(x.p)+' pz':''}</td><td>${nf(x.t/1000,3)}</td></tr>`).join('');
@@ -692,7 +692,7 @@ document.addEventListener('submit',ev=>{ev.preventDefault();if(/^en\d$/.test(ev.
 dlg.addEventListener('close',()=>{if(dlg.open)return;F=null;TB=null;dlg.classList.remove('ancho');document.body.append(tst);pinta()});
 document.addEventListener('focusin',ev=>{if(ev.target.closest('.f')&&ev.target.tagName=='INPUT')ev.target.select?.()});
 /* aviso de version nueva */
-const VER='77c81df5d0';let eT='';
+const VER='77c81df5d1';let eT='';
 async function nueva(){if(document.hidden||$('#nv'))return;try{const e=(await fetch('./',{method:'HEAD',cache:'no-store'})).headers.get('etag');if(e&&e==eT)return;const t=await(await fetch('./?v='+Date.now(),{cache:'no-store'})).text(),v=(t.match(/const VER='(\w+)'/)||[])[1];eT=e;if(v&&v!=VER){const d=document.createElement('div');d.id='nv';d.setAttribute('role','status');d.innerHTML='<span>Hay una versión nueva de la app.</span><button data-a="recarga">Actualizar</button>';document.body.append(d)}}catch{}}
 A.recarga=()=>{guarda();location.reload()};
 setTimeout(nueva,8000);setInterval(nueva,600000);document.addEventListener('visibilitychange',()=>setTimeout(nueva,1500));
