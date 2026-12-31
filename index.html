@@ -354,8 +354,15 @@ function leeKat(buf){const wb=XLSX.read(buf,{type:'array'});for(const n of wb.Sh
   const ix=(...a)=>H.findIndex(x=>a.includes(x)),I=[ix('articulo'),ix('descripcion1','descripcion'),ix('grupo'),ix('categoria'),ix('unidad')],W=ix('almacen'),A={},t=(x,i)=>i<0?'':String(x[i]??'').replace(/\s+/g,' ').trim();
   for(const x of R.slice(hi+1)){const co=t(x,I[0]).replace(/^'/,''),c=cod(co).replace(/[^\w]/g,'_'),d=t(x,I[1]);if(!c||!d)continue;const y=A[c]??=[co,d,t(x,I[2]),t(x,I[3]),t(x,I[4])||'PZA',[]],w=t(x,W);if(/^[1235]00[1-4]$/.test(w)&&!y[5].includes(w))y[5].push(w)}
   if(Object.keys(A).length)return{k:'cat',A,t:Date.now()}}return null}
-const cajaA=()=>`<div class="z"><b>Archivos en este equipo</b><p class="mut">Ensambles: ${BOM?`${Object.keys(BOM.P).length} productos, cargados ${cuando(BOM.t)}`:'sin cargar'}.<br>Catálogo: ${KAT?`${Object.keys(KAT.A).length} artículos, cargados ${cuando(KAT.t)}. ${KAT.nv||0} no estaban en la app`:'sin cargar'}.</p><label class="file" style="margin-top:10px">${BOM?'Cambiar ensambles':'Subir ensambles'}<input type="file" id="fbom"></label><label class="file" style="margin-top:10px">${KAT?'Cambiar catálogo':'Subir catálogo'}<input type="file" id="fkat"></label><p id="erb" class="neg" role="alert"></p></div>`;
-bdb(t=>t.get('cat')).then(z=>{if(z){KAT=z;ponCat();if(yo)pinta()}});
+/* viven en el Drive de la empresa; aquí solo queda una copia para trabajar sin señal */
+const ponKat=z=>{for(const k in art)if(art[k].nuevo)delete art[k];KAT=z;if(z)ponCat()};let tM=0;
+async function bajaM(){if(!yo)return;const q=await srv('maestros',{bom:BOM?.t||0,cat:KAT?.t||0});tM=Date.now();let n=0;for(const k of['cat','bom']){if(!q[k]||q[k].igual)continue;const z={...JSON.parse(q[k].z),k,t:q[k].t};k=='bom'?ponBom(z):ponKat(z);await bdb(s=>s.put(z));n++}if(n)pinta();return q}
+const revM=()=>{if(yo&&!document.hidden&&Date.now()-tM>18e5){tM=Date.now();bajaM().catch(()=>{tM=0})}};setInterval(revM,15000);
+/* lo que se sube se suma a lo guardado: puede ser el archivo completo o solo lo nuevo */
+async function subeM(k,z){const q=await bajaM(),v=k=='bom'?BOM:KAT,H=k=='bom'?['P','T']:['A'],a=H[0],nu=Object.keys(z[a]),ne=nu.filter(c=>!v?.[a][c]).length,ca=nu.filter(c=>v?.[a][c]&&JSON.stringify(v[a][c])!=JSON.stringify(z[a][c])).length,w={k};for(const c of H)w[c]={...(v?.[c]||{}),...z[c]};
+ if(q[k]&&!ne&&!ca)return'No hay nada nuevo en ese archivo';const{t}=await srv('guardarMaestro',{k,z:JSON.stringify(w),t:q[k]?.t||0});w.t=t;k=='bom'?ponBom(w):ponKat(w);await bdb(s=>s.put(w));return`Guardado para todos: ${ne} nuevo${ne==1?'':'s'}${ca?', '+ca+' con cambios':''}`}
+const cajaA=()=>`<div class="z"><b>Catálogo y ensambles</b><p class="mut">Catálogo: ${KAT?Object.keys(KAT.A).length+' artículos':'sin cargar'}. Ensambles: ${BOM?Object.keys(BOM.P).length+' productos':'sin cargar'}.<br>Se guardan en el Drive de la empresa y les llegan solos a todos.</p>${yo?.general?`<p class="mut" style="margin-top:8px">Para actualizar, sube el archivo completo o solo lo nuevo: se suma a lo que ya está.</p><label class="file" style="margin-top:10px">Actualizar catálogo<input type="file" id="fkat"></label><label class="file" style="margin-top:10px">Actualizar ensambles<input type="file" id="fbom"></label><p id="erb" class="neg" role="alert"></p>`:''}</div>`;
+bdb(t=>t.get('cat')).then(z=>{if(z){ponKat(z);if(yo)pinta()}});
 bdb(t=>t.get('bom')).then(z=>{if(z){ponBom(z);if(yo)pinta()}});
 function leeBom(buf){const wb=XLSX.read(buf,{type:'array'});for(const n of wb.SheetNames){const R=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});let hi=-1,H;
   for(let i=0;i<Math.min(15,R.length);i++){H=R[i].map(x=>norm(String(x)).trim());if(H.includes('articulo')&&H.includes('material')&&H.includes('cantidad')){hi=i;break}}if(hi<0)continue;
@@ -386,7 +393,7 @@ function dicta(f){const M=f.L.filter(x=>x.t=='MP'),mas=M.filter(x=>x.v>0),men=M.
  if(e!='si')X.push(`<b class="${n<0?'neg':'pos'}">${n<0?'Faltan':'Sobran'} ${tn(Math.abs(n))} sin explicar.</b>`);
  return{e,X}}
 const EF={si:'Se compensa',parte:'Se compensa en parte',no:'Sin explicar'};
-function resMP(){const G=CA||C;if(!BOM)return`<div class="z"><b>Sube tus ensambles para relacionar MP, PP y PT</b><p class="mut">Es el Excel con las columnas Articulo, Material y Cantidad. Se guarda solo en este equipo.</p></div>${cajaA()}`;
+function resMP(){const G=CA||C;if(!BOM)return`<div class="z"><b>Faltan los ensambles para relacionar MP, PP y PT</b><p class="mut">Un administrador general los sube una sola vez, con el Excel que trae las columnas Articulo, Material y Cantidad.</p></div>${cajaA()}`;
  if(!G.snaps.length)return'<p class="empty">Para conciliar primero sube el disponible inicial.</p>';if(!G.c.length)return'<p class="empty">La conciliación aparece en cuanto registres conteos.</p>';
  const{L,sin,T}=concil(),N=e=>L.filter(f=>f.e==e).length,V=L.filter(f=>fFa=='todas'||f.e==fFa),ne=T.MP+T.PP+T.PT,bar=(f,t,mx)=>{const v=f[t];return`<div class="cb"><span>${t}</span><i><u class="${v<0?'n':'p'}" style="width:${Math.min(50,Math.abs(v)/mx*50).toFixed(1)}%"></u></i><b class="${v<-5?'neg':v>5?'pos':''}">${tsg(v)}</b></div>`};
  return`<p class="mut">Todo está convertido a toneladas de su materia prima según tus ensambles. En rojo falta, en ámbar sobra.</p>
@@ -401,9 +408,9 @@ function resMP(){const G=CA||C;if(!BOM)return`<div class="z"><b>Sube tus ensambl
  ${sin.length?`<h2>Con diferencia y sin ensamble (${sin.length})</h2><p class="mut">No se pueden relacionar con una materia prima.</p>${lista(sin,'dif')}`:''}
  ${cajaA()}`}
 document.addEventListener('change',async ev=>{const t=ev.target;if(!/^f(bom|kat)$/.test(t.id)||!t.files[0])return;const e=x=>{const p=$('#erb');if(p)p.textContent=x};e('Leyendo archivo…');
- try{if(!window.XLSX)throw 0;if(t.id=='fkat'){const z=leeKat(await t.files[0].arrayBuffer());t.value='';if(!z)return e('No encontré las columnas Articulo, Almacen y Grupo en ese archivo.');for(const k in art)if(art[k].nuevo)delete art[k];KAT=z;ponCat();await bdb(s=>s.put(z));t.blur();cuerpo();return toast(`Catálogo listo: ${Object.keys(z.A).length} artículos, ${z.nv} nuevos en la app`)}
- const z=leeBom(await t.files[0].arrayBuffer());t.value='';if(!z)return e('No encontré las columnas Articulo, Material y Cantidad en ese archivo.');ponBom(z);await bdb(s=>s.put(z));t.blur();cuerpo();toast('Ensambles listos: '+Object.keys(z.P).length+' productos')}
- catch{e(window.XLSX?'No pude abrir ese archivo. Revisa que sea Excel.':'El lector de Excel no ha cargado. Revisa tu señal.')}});
+ const k=t.id=='fkat'?'cat':'bom';try{if(!window.XLSX)throw 0;const b=await t.files[0].arrayBuffer();t.value='';const z=k=='cat'?leeKat(b):leeBom(b);if(!z)return e(k=='cat'?'No encontré las columnas Articulo, Almacen y Grupo en ese archivo.':'No encontré las columnas Articulo, Material y Cantidad en ese archivo.');
+  e('Guardando en Drive…');const x=await subeM(k,z);e('');t.blur();cuerpo();toast(x)}
+ catch(x){e(!window.XLSX?'El lector de Excel no ha cargado. Revisa tu señal.':x.regla?x.message:x.message=='Sin respuesta'?'No se pudo guardar en Drive. Revisa tu señal e intenta de nuevo.':'No pude abrir ese archivo. Revisa que sea Excel.')}});
 const hojaMP=()=>{const{L}=concil(),R=[['MATERIA PRIMA','TIPO','SKU','DESCRIPCION','DIFERENCIA','UNIDAD','TONELADAS MP','RESULTADO']],q=n=>+(n/1000).toFixed(3);for(const f of L){R.push([f.k.toUpperCase(),'TOTAL','','','','',q(f.n),EF[f.e].toUpperCase()]);for(const t of['MP','PP','PT'])for(const x of f.L.filter(x=>x.t==t))R.push([f.k.toUpperCase(),t,x.o.a.c,x.o.a.d,+x.o.dif.toFixed(2),uni(x.o.a).toUpperCase(),q(x.v),x.o.aj.nota||''])}return R};
 function res0(m){
  {const ch=`<div class="chips" role="group" aria-label="Ver" style="margin-bottom:12px"><button data-a="vr" data-i="mp" aria-pressed="${vr=='mp'}">Conciliación</button><button data-a="vr" data-i="det" aria-pressed="${vr=='det'}">Detalle y Excel</button></div>`,b=$('.bar');if(b)b.hidden=vr=='mp';if(vr=='mp'){const H=ch+resMP();if(m._h!==H){m.innerHTML=H;m._h=H}return}m._h='';setTimeout(()=>{if(R.tab=='res'&&vr=='det'&&!$('[data-a=vr]',m))m.insertAdjacentHTML('afterbegin',ch)},0)}
@@ -692,7 +699,7 @@ document.addEventListener('submit',ev=>{ev.preventDefault();if(/^en\d$/.test(ev.
 dlg.addEventListener('close',()=>{if(dlg.open)return;F=null;TB=null;dlg.classList.remove('ancho');document.body.append(tst);pinta()});
 document.addEventListener('focusin',ev=>{if(ev.target.closest('.f')&&ev.target.tagName=='INPUT')ev.target.select?.()});
 /* aviso de version nueva */
-const VER='77c81df5d1';let eT='';
+const VER='77c81df5d2';let eT='';
 async function nueva(){if(document.hidden||$('#nv'))return;try{const e=(await fetch('./',{method:'HEAD',cache:'no-store'})).headers.get('etag');if(e&&e==eT)return;const t=await(await fetch('./?v='+Date.now(),{cache:'no-store'})).text(),v=(t.match(/const VER='(\w+)'/)||[])[1];eT=e;if(v&&v!=VER){const d=document.createElement('div');d.id='nv';d.setAttribute('role','status');d.innerHTML='<span>Hay una versión nueva de la app.</span><button data-a="recarga">Actualizar</button>';document.body.append(d)}}catch{}}
 A.recarga=()=>{guarda();location.reload()};
 setTimeout(nueva,8000);setInterval(nueva,600000);document.addEventListener('visibilitychange',()=>setTimeout(nueva,1500));
